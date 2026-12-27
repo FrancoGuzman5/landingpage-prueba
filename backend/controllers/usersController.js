@@ -2,6 +2,7 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const bcrypt = require("bcryptjs");
 const { limite } = require("../utils/limite");
+const { validarContrasena } = require("../utils/password");
 
 // findMany sin select trae TODAS las columnas, incluida `password`. Aunque la
 // ruta sea solo de ADMIN, el hash no tiene por qué salir del servidor: si se
@@ -107,7 +108,11 @@ async function changePassword(req, res) {
       if (!ok) return res.status(400).json({ error: "Contraseña antigua incorrecta" });
     }
 
-    // 4) Hashear y actualizar
+    // 4) La misma regla que el registro y la recuperación
+    const errorPassword = validarContrasena(newPass);
+    if (errorPassword) return res.status(400).json({ error: errorPassword });
+
+    // 5) Hashear y actualizar
     const hash = await bcrypt.hash(newPass, 10);
     await prisma.user.update({
       where: { id: userId },

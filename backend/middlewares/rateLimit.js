@@ -81,6 +81,19 @@ const limitarReservas = rateLimit({
 });
 
 /**
+ * "Avísame cuando salga": 5 por IP cada hora.
+ * Igual que las reservas, cada envío es un correo al negocio.
+ */
+const limitarAvisos = rateLimit({
+  ...comun,
+  windowMs: 60 * MINUTO,
+  limit: 5,
+  message: {
+    error: "Recibimos demasiadas solicitudes desde tu conexión. Inténtalo de nuevo en una hora.",
+  },
+});
+
+/**
  * Recuperación de contraseña: dos límites encadenados, porque cada pedido
  * envía un correo y hay dos formas distintas de abusar de eso.
  *
@@ -126,6 +139,7 @@ module.exports = {
   limitarLogin,
   limitarRegistro,
   limitarReservas,
+  limitarAvisos,
   limitarRecuperacionPorIp,
   limitarRecuperacionPorCorreo,
   limitarRestablecer,

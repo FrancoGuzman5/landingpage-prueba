@@ -2,22 +2,42 @@
 // Tarjeta atenuada al final del grid: comunica que hay más rutas en camino y
 // captura interés de quien no encontró fecha que le calce.
 //
-// El submit todavía NO manda nada: no existe backend de suscripciones. Se
-// muestra un acuse local para no dejar al usuario sin respuesta, pero no se
-// promete un correo que hoy nadie enviaría.
+// El correo se manda al negocio con POST /avisos. Solo se confirma si el envío
+// resultó: el dato no se guarda en ningún otro lado.
 "use client";
 
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+
 export default function ProximamenteCard() {
   const [email, setEmail] = useState("");
   const [listo, setListo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    // TODO: enviar a backend/servicio de correo cuando exista.
-    setListo(true);
+    setEnviando(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_URL}/avisos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "No pudimos anotarte. Inténtalo de nuevo.");
+        return;
+      }
+      setListo(true);
+    } catch {
+      setError("No pudimos conectar con el servidor. Inténtalo de nuevo.");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -56,12 +76,18 @@ export default function ProximamenteCard() {
           />
           <button
             type="submit"
+            disabled={enviando}
             className="w-full rounded-full border border-white/55 px-4 py-2 font-poppins
                        text-sm font-semibold text-white transition duration-200
-                       hover:bg-white/[.14]"
+                       hover:bg-white/[.14] disabled:opacity-50"
           >
-            Avísame cuando salga
+            {enviando ? "Enviando…" : "Avísame cuando salga"}
           </button>
+          {error && (
+            <p role="alert" className="font-poppins text-sm text-red-300">
+              {error}
+            </p>
+          )}
         </form>
       )}
     </article>

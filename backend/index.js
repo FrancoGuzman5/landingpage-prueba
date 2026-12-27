@@ -35,6 +35,9 @@ app.use("/tours", tourRoutes);      // GET público; crear/editar/borrar protegi
 const bookingRoutes = require('./routes/bookings');
 app.use("/bookings", bookingRoutes);   // POST público (invitado); resto protegido por-ruta
 
+const avisoRoutes = require('./routes/avisos');
+app.use("/avisos", avisoRoutes);       // POST público: "Avísame cuando salga"
+
 // Rutas públicas de autenticación
 const authRoutes = require("./routes/auth");
 app.use("/auth", authRoutes);

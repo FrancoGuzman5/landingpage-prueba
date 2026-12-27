@@ -22,11 +22,13 @@ export default function BookingActions({
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   async function cambiar(nuevo: Status) {
     setLoading(true);
+    setError("");
     try {
-      await fetch(`${API_URL}/bookings/${bookingId}`, {
+      const res = await fetch(`${API_URL}/bookings/${bookingId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -34,14 +36,20 @@ export default function BookingActions({
         },
         body: JSON.stringify({ status: nuevo }),
       });
+      if (!res.ok) {
+        setError("No se guardó el cambio.");
+        return;
+      }
       router.refresh(); // recarga la tabla (server component)
+    } catch {
+      setError("Sin conexión con el servidor.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex justify-center gap-1.5">
+    <div className="flex flex-wrap justify-center gap-1.5">
       {status !== "CONFIRMED" && (
         <button
           onClick={() => cambiar("CONFIRMED")}
@@ -63,6 +71,11 @@ export default function BookingActions({
         >
           <X size={16} />
         </button>
+      )}
+      {error && (
+        <p role="alert" className="w-full text-center text-xs text-red-400">
+          {error}
+        </p>
       )}
     </div>
   );

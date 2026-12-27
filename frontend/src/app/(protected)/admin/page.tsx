@@ -13,16 +13,17 @@ import BookingsPanel, { type Booking } from "@/components/BookingsPanel";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
-async function fetchAllBookings(token: string): Promise<Booking[]> {
+// null = no se pudieron cargar. Distinto de [], que es "no hay reservas".
+async function fetchAllBookings(token: string): Promise<Booking[] | null> {
   try {
     const res = await fetch(`${API_URL}/bookings`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     return res.json();
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -38,9 +39,11 @@ export default async function AdminPage() {
       <div className="mx-auto max-w-6xl">
         <p className="font-artifact text-[30px] text-dorado">Panel</p>
         <h1 className="font-poppins font-bold text-3xl mb-2">Reservas</h1>
-        <p className="text-kumelenSand/70 mb-6">
-          {bookings.length} {bookings.length === 1 ? "reserva" : "reservas"} en total
-        </p>
+        {bookings && (
+          <p className="text-kumelenSand/70 mb-6">
+            {bookings.length} {bookings.length === 1 ? "reserva" : "reservas"} en total
+          </p>
+        )}
 
         <Link
           href="/admin/expediciones"
@@ -51,7 +54,12 @@ export default async function AdminPage() {
           Administrar expediciones
         </Link>
 
-        {bookings.length === 0 ? (
+        {!bookings ? (
+          <p className="rounded-xl border border-red-400/40 bg-kumelenBrown p-8 text-center text-kumelenSand/90">
+            No pudimos cargar las reservas. Recarga la página; si sigue igual,
+            cierra sesión y vuelve a ingresar.
+          </p>
+        ) : bookings.length === 0 ? (
           <p className="rounded-xl border border-kumelenGold/20 bg-kumelenBrown p-8 text-center text-kumelenSand/70">
             Todavía no hay reservas.
           </p>

@@ -41,16 +41,17 @@ async function fetchMe(token: string): Promise<Me | null> {
   }
 }
 
-async function fetchMyBookings(token: string): Promise<Booking[]> {
+// null = no se pudieron cargar. Distinto de [], que es "no hay reservas".
+async function fetchMyBookings(token: string): Promise<Booking[] | null> {
   try {
     const res = await fetch(`${API_URL}/bookings/mine`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     return res.json();
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -102,7 +103,12 @@ export default async function ProfilePage() {
           Mis <span className="text-kumelenGold">reservas</span>
         </h2>
 
-        {bookings.length === 0 ? (
+        {!bookings ? (
+          <p className="rounded-xl border border-red-400/40 bg-kumelenBrown p-6 text-kumelenSand/90">
+            No pudimos cargar tus reservas. Recarga la página; si sigue igual,
+            cierra sesión y vuelve a ingresar.
+          </p>
+        ) : bookings.length === 0 ? (
           <p className="rounded-xl border border-kumelenGold/20 bg-kumelenBrown p-6 text-kumelenSand/70">
             Todavía no tienes reservas.{" "}
             <Link href="/tours" className="text-kumelenGold underline">

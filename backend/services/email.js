@@ -150,6 +150,26 @@ async function notificarNuevaReserva(booking, { esInvitado }) {
 }
 
 /**
+ * Avisa al negocio que alguien quiere enterarse de nuevas expediciones.
+ */
+async function notificarInteresado(email) {
+  const destino = process.env.NOTIFICACIONES_EMAIL;
+  if (!destino) {
+    console.warn("[email] NOTIFICACIONES_EMAIL sin configurar: no se avisa el nuevo interesado");
+    return { ok: false, motivo: "sin-destinatario" };
+  }
+
+  return enviarCorreo({
+    to: destino,
+    subject: "Nuevo interesado en próximas expediciones",
+    html: `<p><strong>${escaparHtml(email)}</strong> pidió que le avisen cuando haya nuevas expediciones.</p>
+    <p>Puedes responder este correo directamente: la respuesta le llega a esa persona.</p>`,
+    text: `${email} pidió que le avisen cuando haya nuevas expediciones.\n\nPuedes responder este correo directamente.`,
+    replyTo: email,
+  });
+}
+
+/**
  * Correo con el enlace para crear una contraseña nueva.
  * @param minutos  vigencia del enlace, para decirla en el correo.
  */
@@ -184,4 +204,4 @@ async function enviarRecuperacion({ email, nombre, enlace, minutos }) {
   return enviarCorreo({ to: email, subject: "Restablece tu contraseña de Kumelen", html, text });
 }
 
-module.exports = { enviarCorreo, notificarNuevaReserva, enviarRecuperacion, escaparHtml };
+module.exports = { enviarCorreo, notificarNuevaReserva, notificarInteresado, enviarRecuperacion, escaparHtml };
