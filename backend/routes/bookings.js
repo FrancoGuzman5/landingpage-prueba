@@ -11,6 +11,7 @@ const {
   getBookingsByUser,
   searchBookings,
   updateBooking,
+  solicitarCancelacion,
   deleteBooking
 } = require("../controllers/bookingsController");
 
@@ -33,7 +34,10 @@ router.get("/user/:userId", authenticate, authorize("ADMIN"), getBookingsByUser)
 // Editar (solo ADMIN): cambia el estado, y confirmar es decisión del negocio.
 router.put("/:id", authenticate, authorize("ADMIN"), updateBooking);
 
-// Eliminar (USER dueño + ADMIN, validado dentro del controlador)
+// Pedir la cancelación (solo el dueño, validado dentro del controlador)
+router.post("/:id/solicitar-cancelacion", authenticate, solicitarCancelacion);
+
+// Eliminar (ADMIN la borra; el USER dueño solo quita de su perfil las canceladas)
 router.delete("/:id", authenticate, authorize("USER", "ADMIN"), deleteBooking);
 
 module.exports = router;

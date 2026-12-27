@@ -140,12 +140,78 @@ async function notificarNuevaReserva(booking, { esInvitado }) {
 
   return enviarCorreo({
     to: destino,
-    subject: `Nueva reserva: ${t.title} · ${personas}`,
+    subject: `Nueva reserva: ${t.title} · ${personas} (reserva ${booking.id})`,
     html,
     text,
     // Reply-To al cliente: el negocio aprieta "Responder" y le escribe
     // directo, sin copiar la dirección desde el cuerpo del correo.
     replyTo: booking.contactEmail || undefined,
+  });
+}
+
+/**
+ * Avisa al negocio que un usuario pidió cancelar su reserva.
+ * @param booking  con `tour` incluido.
+ */
+async function notificarSolicitudCancelacion(booking) {
+  const destino = process.env.NOTIFICACIONES_EMAIL;
+  if (!destino) {
+    console.warn("[email] NOTIFICACIONES_EMAIL sin configurar: no se avisa la solicitud de cancelación");
+    return { ok: false, motivo: "sin-destinatario" };
+  }
+
+  const e = escaparHtml;
+  const panel = `${process.env.FRONTEND_URL || "http://localhost:3000"}/admin`;
+  const quien = booking.contactName || booking.contactEmail || "Un usuario";
+  const detalle = `${booking.tour.title} · salida ${fecha(booking.tour.startDate)} · personas: ${booking.quantity}`;
+
+  return enviarCorreo({
+    to: destino,
+    subject: `Solicitud de cancelación: ${booking.tour.title} (reserva ${booking.id})`,
+    html: `
+  <div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;color:#1A1D1A">
+    <h2 style="margin:0 0 16px;color:#0F3D2E">Solicitud de cancelación</h2>
+    <p><strong>${e(quien)}</strong> pidió cancelar su reserva.</p>
+    <p>${e(detalle)}</p>
+    <p>La reserva sigue vigente hasta que la canceles en el panel.</p>
+    <p style="margin:24px 0">
+      <a href="${e(panel)}" style="background:#A8501F;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">Abrir el panel de reservas</a>
+    </p>
+  </div>`,
+    text: `${quien} pidió cancelar su reserva.\n${detalle}\n\nSigue vigente hasta que la canceles en el panel: ${panel}`,
+    replyTo: booking.contactEmail || undefined,
+  });
+}
+
+/**
+ * Avisa al cliente que su reserva fue confirmada o cancelada.
+ * @param booking  ya actualizada, con `tour` incluido.
+ */
+async function notificarCambioEstado(booking) {
+  if (!booking.contactEmail) return { ok: false, motivo: "sin-destinatario" };
+
+  const e = escaparHtml;
+  const cancelada = booking.status === "CANCELLED";
+  const titulo = cancelada ? "Tu reserva fue cancelada" : "Tu reserva fue confirmada";
+  const saludo = booking.contactName ? `Hola, ${booking.contactName}:` : "Hola:";
+  const detalle = `${booking.tour.title} · salida ${fecha(booking.tour.startDate)} · personas: ${booking.quantity}`;
+  const cierre = cancelada
+    ? `Motivo: ${booking.motivoCancelacion}`
+    : "Te contactaremos para coordinar los detalles y el pago.";
+
+  return enviarCorreo({
+    to: booking.contactEmail,
+    subject: `${titulo}: ${booking.tour.title} (reserva ${booking.id})`,
+    html: `
+  <div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;color:#1A1D1A">
+    <h2 style="margin:0 0 16px;color:#0F3D2E">${titulo}</h2>
+    <p>${e(saludo)}</p>
+    <p>${e(detalle)}</p>
+    <p style="white-space:pre-line">${e(cierre)}</p>
+    <p style="font-size:13px;color:#6b6b6b">Si tienes dudas, responde este correo.</p>
+  </div>`,
+    text: `${saludo}\n\n${titulo}.\n${detalle}\n\n${cierre}\n\nSi tienes dudas, responde este correo.`,
+    replyTo: process.env.NOTIFICACIONES_EMAIL || undefined,
   });
 }
 
@@ -204,4 +270,12 @@ async function enviarRecuperacion({ email, nombre, enlace, minutos }) {
   return enviarCorreo({ to: email, subject: "Restablece tu contraseña de Kumelen", html, text });
 }
 
-module.exports = { enviarCorreo, notificarNuevaReserva, notificarInteresado, enviarRecuperacion, escaparHtml };
+module.exports = {
+  enviarCorreo,
+  notificarNuevaReserva,
+  notificarSolicitudCancelacion,
+  notificarCambioEstado,
+  notificarInteresado,
+  enviarRecuperacion,
+  escaparHtml,
+};

@@ -14,6 +14,8 @@ export type Booking = {
   quantity: number;
   status: "PENDING" | "CONFIRMED" | "CANCELLED";
   reservedAt: string;
+  motivoCancelacion: string | null;
+  cancelacionSolicitadaEn: string | null;
   userId: number | null;
   contactName: string | null;
   contactEmail: string | null;
@@ -138,6 +140,14 @@ export default function BookingsPanel({
                       >
                         {estadoTexto[b.status]}
                       </span>
+                      {b.cancelacionSolicitadaEn && (
+                        <p className="mt-2 text-xs font-semibold text-red-400">Pide cancelar</p>
+                      )}
+                      {b.motivoCancelacion && (
+                        <p className="mx-auto mt-2 max-w-48 whitespace-pre-line break-words text-xs text-kumelenSand/70">
+                          {b.motivoCancelacion}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-kumelenSand/80">
                       {fmtFecha(b.reservedAt)}

@@ -99,6 +99,10 @@ model Booking {
   contactEmail  String?
   contactPhone  String?
 
+  motivoCancelacion       String?    // lo escribe el equipo al cancelar; se le informa al cliente
+  cancelacionSolicitadaEn DateTime?  // el usuario pidió cancelar; decide el equipo
+  ocultaParaUsuario       Boolean    @default(false) // la quitó de su perfil; el panel la conserva
+
   user        User?    @relation(fields: [userId], references: [id])
   tour        Tour     @relation(fields: [tourId], references: [id])
 }

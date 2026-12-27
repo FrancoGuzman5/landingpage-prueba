@@ -8,6 +8,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { formatCLP } from "@/lib/tours";
 import EditableProfile from "@/components/EditableProfile";
+import MiReservaAcciones from "@/components/MiReservaAcciones";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -25,6 +26,8 @@ type Booking = {
   quantity: number;
   status: "PENDING" | "CONFIRMED" | "CANCELLED";
   reservedAt: string;
+  motivoCancelacion: string | null;
+  cancelacionSolicitadaEn: string | null;
   tour: { title: string; price: number; slug: string } | null;
 };
 
@@ -140,12 +143,23 @@ export default async function ProfilePage() {
                   <p className="text-xs text-kumelenSand/50">
                     Reservado el {fmtFecha(b.reservedAt)}
                   </p>
+                  {b.motivoCancelacion && (
+                    <p className="mt-2 whitespace-pre-line break-words text-sm text-kumelenSand/90">
+                      Motivo: {b.motivoCancelacion}
+                    </p>
+                  )}
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${estadoEstilo[b.status]}`}
                 >
                   {estadoTexto[b.status]}
                 </span>
+                <MiReservaAcciones
+                  bookingId={b.id}
+                  status={b.status}
+                  solicitada={!!b.cancelacionSolicitadaEn}
+                  token={token}
+                />
               </li>
             ))}
           </ul>

@@ -1,7 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const { limite } = require("../utils/limite");
-const { notificarNuevaReserva } = require("../services/email");
+const {
+  notificarNuevaReserva,
+  notificarCambioEstado,
+  notificarSolicitudCancelacion,
+} = require("../services/email");
 
 // Crear una reserva (híbrida: con sesión o como invitado).
 // Pasa por optionalAuth: si hay token, req.user existe.
@@ -89,7 +93,7 @@ const getAllBookings = async (req, res) => {
 const getMyBookings = async (req, res) => {
   try {
     const bookings = await prisma.booking.findMany({
-      where: { userId: req.user.userId },
+      where: { userId: req.user.userId, ocultaParaUsuario: false },
       include: { tour: true },
       orderBy: { reservedAt: "desc" },
       take: limite(req.query),
@@ -157,11 +161,26 @@ const searchBookings = async (req, res) => {
   }
 };
 
+const ESTADOS = ["PENDING", "CONFIRMED", "CANCELLED"];
+const MAX_MOTIVO = 500;
+
 //Actualiza cantidad o estado de reserva
 //Solo ADMIN (ver routes/bookings.js)
 const updateBooking = async (req, res) => {
   const bookingId = parseInt(req.params.id, 10);
   const { quantity, status } = req.body;
+  const motivo = String(req.body.motivo ?? "").trim();
+
+  if (status !== undefined && !ESTADOS.includes(status)) {
+    return res.status(400).json({ error: "Estado de reserva inválido" });
+  }
+  // El motivo es obligatorio porque se le informa al cliente.
+  if (status === "CANCELLED" && !motivo) {
+    return res.status(400).json({ error: "Escribe el motivo de la cancelación" });
+  }
+  if (motivo.length > MAX_MOTIVO) {
+    return res.status(400).json({ error: `El motivo no puede superar los ${MAX_MOTIVO} caracteres` });
+  }
 
   try {
     // 1) Buscar la reserva
@@ -171,10 +190,27 @@ const updateBooking = async (req, res) => {
     }
 
     // 2) Actualizar
+    const data = { quantity, status };
+    const cambiaEstado = status !== undefined && status !== booking.status;
+    if (cambiaEstado) {
+      data.motivoCancelacion = status === "CANCELLED" ? motivo : null;
+      // El equipo ya decidió: la solicitud del usuario queda resuelta.
+      data.cancelacionSolicitadaEn = null;
+      // Si se reactiva una que el usuario había quitado, tiene que volver a verla.
+      data.ocultaParaUsuario = false;
+    }
     const updated = await prisma.booking.update({
       where: { id: bookingId },
-      data: { quantity, status }
+      data,
+      include: { tour: true },
     });
+
+    // 3) Avisar al cliente. Sin await, igual que el aviso de nueva reserva.
+    if (cambiaEstado && status !== "PENDING") {
+      notificarCambioEstado(updated).catch((err) =>
+        console.error("[email] Aviso de cambio de estado falló:", err)
+      );
+    }
 
     return res.json(updated);
   } catch (error) {
@@ -183,8 +219,45 @@ const updateBooking = async (req, res) => {
   }
 };
 
+// El usuario pide cancelar su reserva. No la cancela: avisa al equipo, que es
+// quien decide. Así nadie desaparece de una salida sin que el equipo se entere.
+const solicitarCancelacion = async (req, res) => {
+  const bookingId = parseInt(req.params.id, 10);
 
-//Eliminar una reserva
+  try {
+    // Todo en el where: valida dueño, estado y que no la haya pedido antes en
+    // una sola operación, así dos clics seguidos no mandan dos correos.
+    const { count } = await prisma.booking.updateMany({
+      where: {
+        id: bookingId,
+        userId: req.user.userId,
+        status: { not: "CANCELLED" },
+        cancelacionSolicitadaEn: null,
+      },
+      data: { cancelacionSolicitadaEn: new Date() },
+    });
+    if (count === 0) {
+      return res.status(409).json({ error: "Esta reserva no admite una solicitud de cancelación" });
+    }
+
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { tour: true },
+    });
+    notificarSolicitudCancelacion(booking).catch((err) =>
+      console.error("[email] Aviso de solicitud de cancelación falló:", err)
+    );
+
+    return res.json({ message: "Solicitud de cancelación enviada" });
+  } catch (error) {
+    console.error("Error al solicitar cancelación:", error);
+    return res.status(500).json({ error: "Error al solicitar la cancelación" });
+  }
+};
+
+
+//Eliminar una reserva: el ADMIN la borra; el dueño solo la quita de su perfil,
+//para que el equipo conserve el registro y el motivo.
 const deleteBooking = async (req, res) => {
   const bookingId = parseInt(req.params.id, 10);
 
@@ -200,8 +273,21 @@ const deleteBooking = async (req, res) => {
       return res.status(403).json({ error: "No tienes permiso para eliminar esta reserva" });
     }
 
-    // 3) Borrar
-    await prisma.booking.delete({ where: { id: bookingId } });
+    // 3) El dueño solo borra las ya canceladas: si pudiera borrar una vigente,
+    //    el equipo seguiría contando con esa persona sin saberlo.
+    if (req.user.role !== 'ADMIN' && booking.status !== "CANCELLED") {
+      return res.status(409).json({ error: "Solo puedes eliminar reservas canceladas" });
+    }
+
+    // 4) Borrar u ocultar
+    if (req.user.role === 'ADMIN') {
+      await prisma.booking.delete({ where: { id: bookingId } });
+    } else {
+      await prisma.booking.update({
+        where: { id: bookingId },
+        data: { ocultaParaUsuario: true },
+      });
+    }
     return res.json({ message: "Reserva eliminada correctamente" });
   } catch (error) {
     console.error("Error al eliminar reserva:", error);
@@ -216,5 +302,6 @@ module.exports = {
   getBookingsByUser,
   searchBookings,
   updateBooking,
+  solicitarCancelacion,
   deleteBooking
 };
