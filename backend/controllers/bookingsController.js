@@ -101,7 +101,7 @@ const getMyBookings = async (req, res) => {
   }
 };
 
-//Mostrar todas las reservas del usuario (vista usuario)
+//Mostrar todas las reservas de un usuario (solo ADMIN, ver routes/bookings.js)
 const getBookingsByUser = async (req, res) => {
   const userId = Number(req.params.userId || req.query.userId);
   try {
@@ -158,7 +158,7 @@ const searchBookings = async (req, res) => {
 };
 
 //Actualiza cantidad o estado de reserva
-//Solo ADMIN u OWNER
+//Solo ADMIN (ver routes/bookings.js)
 const updateBooking = async (req, res) => {
   const bookingId = parseInt(req.params.id, 10);
   const { quantity, status } = req.body;
@@ -170,14 +170,7 @@ const updateBooking = async (req, res) => {
       return res.status(404).json({ error: "Reserva no encontrada" });
     }
 
-    // 2) Lógica de permisos:
-    //    - Si no eres ADMIN y no eres el dueño (booking.userId),
-    //      devuelves 403 Forbidden
-    if (req.user.role !== 'ADMIN' && booking.userId !== req.user.userId) {
-      return res.status(403).json({ error: "No tienes permiso para modificar esta reserva" });
-    }
-
-    // 3) Si pasa la validación, actualizar
+    // 2) Actualizar
     const updated = await prisma.booking.update({
       where: { id: bookingId },
       data: { quantity, status }
@@ -202,7 +195,7 @@ const deleteBooking = async (req, res) => {
       return res.status(404).json({ error: "Reserva no encontrada" });
     }
 
-    // 2) Comprobar permisos igual que en update
+    // 2) Solo ADMIN o el dueño de la reserva
     if (req.user.role !== 'ADMIN' && booking.userId !== req.user.userId) {
       return res.status(403).json({ error: "No tienes permiso para eliminar esta reserva" });
     }
